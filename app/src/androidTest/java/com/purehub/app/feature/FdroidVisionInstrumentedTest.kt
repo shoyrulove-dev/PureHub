@@ -39,6 +39,11 @@ class FdroidVisionInstrumentedTest {
     }
 
     @Test
+    fun recognizesSpanishAccentsOffline() {
+        assertPrintedSampleRecognized(OcrScript.SPANISH, "Información en español", "Información en español")
+    }
+
+    @Test
     fun bundledTesseractLoadsChinesePackAndRecognizesPrintedSampleOffline() {
         assertPrintedSampleRecognized(OcrScript.CHINESE, "PUREHUB 中文 OCR 24680", "24680")
     }

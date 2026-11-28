@@ -43,6 +43,31 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.13"
+      - name: Build native dependencies with symbols
+        shell: bash
+        run: |
+          sdkmanager "platforms;android-35" "platforms;android-36" "ndk;27.1.12297006" "cmake;3.22.1"
+          native_dir="${RUNNER_TEMP}/purehub-native"
+          sdk="${ANDROID_HOME:?}"
+          cmake="${sdk}/cmake/3.22.1/bin"
+          ndk="${sdk}/ndk/27.1.12297006"
+          mkdir -p "${native_dir}"
+          python3 scripts/build-androidx-native.py "${native_dir}/maven" \
+            --cmake "${cmake}/cmake" --ninja "${cmake}/ninja" \
+            --toolchain "${ndk}/build/cmake/android.toolchain.cmake"
+          tesseract="${native_dir}/tesseract"
+          git init "${tesseract}"
+          git -C "${tesseract}" fetch --depth=1 https://github.com/adaptech-cz/Tesseract4Android.git 15c534717b1cb58261b58d4e4c1200c7f81f668c
+          git -C "${tesseract}" checkout --detach FETCH_HEAD
+          sed -i '/namespace .*cz.adaptech.tesseract4android/a\    packagingOptions { jniLibs { keepDebugSymbols += ["**/*.so"] } }' "${tesseract}/tesseract4android/build.gradle"
+          sed -i 's/27.2.12479018/27.1.12297006/' "${tesseract}/tesseract4android/build.gradle"
+          CMAKE_BUILD_PARALLEL_LEVEL=2 gradle -p "${tesseract}" --no-daemon --max-workers=1 :tesseract4android:assembleStandardRelease
+          aar="${tesseract}/tesseract4android/build/outputs/aar/tesseract4android-standard-release.aar"
+          test -s "${aar}"
+          echo "ORG_GRADLE_PROJECT_purehubTesseractAar=${aar}" >> "${GITHUB_ENV}"
+          echo "ORG_GRADLE_PROJECT_purehubAndroidxNativeRepo=${native_dir}/maven" >> "${GITHUB_ENV}"
       - run: chmod +x gradlew
       - name: Tune Gradle memory for the release runner
         shell: bash
@@ -82,10 +107,13 @@ jobs:
           cp app/build/outputs/apk/standard/release/app-standard-arm64-v8a-release.apk "release-assets/PureHub-${PUREHUB_VERSION_NAME}.apk"
       - name: Build app bundle without APK splits
         run: ./gradlew --no-daemon bundleStandardRelease --stacktrace
-      - name: Record native library Build IDs
+      - name: Verify native library Build IDs
         run: |
           set -o pipefail
-          python3 scripts/report-android-native-symbols.py app/build/outputs/bundle/standardRelease/app-standard-release.aab | tee native-symbol-report.txt
+          bundle=app/build/outputs/bundle/standardRelease/app-standard-release.aab
+          jarsigner -verify -verbose "${bundle}" > aab-signature.txt
+          grep -q '^jar verified\.' aab-signature.txt
+          python3 scripts/report-android-native-symbols.py "${bundle}" --require-complete | tee native-symbol-report.txt
       - uses: actions/upload-artifact@v7
         with:
           name: purehub-native-symbol-report
@@ -124,9 +152,9 @@ jobs:
             fi
           else
             if [[ -f "${NOTES_FILE}" ]]; then
-              gh release create "${TAG}" release-assets/* --notes-file "${NOTES_FILE}" --title "PureHub ${PUREHUB_VERSION_NAME}" "${EXTRA[@]}"
+              gh release create "${TAG}" release-assets/* --target "${GITHUB_SHA}" --notes-file "${NOTES_FILE}" --title "PureHub ${PUREHUB_VERSION_NAME}" "${EXTRA[@]}"
             else
-              gh release create "${TAG}" release-assets/* --generate-notes --title "PureHub ${PUREHUB_VERSION_NAME}" "${EXTRA[@]}"
+              gh release create "${TAG}" release-assets/* --target "${GITHUB_SHA}" --generate-notes --title "PureHub ${PUREHUB_VERSION_NAME}" "${EXTRA[@]}"
             fi
           fi
       - name: Sync Release Hub drafts

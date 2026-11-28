@@ -14,7 +14,7 @@ object OcrEngineFactory {
 
 private class MlKitOcrEngine(script: OcrScript) : OcrEngine {
     private val recognizer: TextRecognizer = when (script) {
-        OcrScript.LATIN -> TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        OcrScript.LATIN, OcrScript.ENGLISH, OcrScript.VIETNAMESE, OcrScript.SPANISH -> TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         OcrScript.CHINESE -> TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
     }
 

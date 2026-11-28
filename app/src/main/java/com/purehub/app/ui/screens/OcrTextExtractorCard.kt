@@ -188,7 +188,9 @@ fun OcrTextExtractorCard(
     val primaryScript = when (selectedLanguage) {
         OcrLanguage.Chinese -> OcrScript.CHINESE
         OcrLanguage.Auto -> if (appLanguage == AppLanguage.Chinese) OcrScript.CHINESE else OcrScript.LATIN
-        else -> OcrScript.LATIN
+        OcrLanguage.English -> OcrScript.ENGLISH
+        OcrLanguage.Vietnamese -> OcrScript.VIETNAMESE
+        OcrLanguage.Spanish -> OcrScript.SPANISH
     }
     val fallbackScript = if (selectedLanguage == OcrLanguage.Auto) {
         if (primaryScript == OcrScript.LATIN) OcrScript.CHINESE else OcrScript.LATIN
