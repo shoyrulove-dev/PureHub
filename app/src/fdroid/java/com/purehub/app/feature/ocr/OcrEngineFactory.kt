@@ -26,7 +26,10 @@ private class TesseractOcrEngine(
             val result = runCatching {
                 check(!closed.get()) { "OCR engine is closed." }
                 val language = when (script) {
-                    OcrScript.LATIN -> "eng+vie"
+                    OcrScript.LATIN -> "eng+vie+spa"
+                    OcrScript.ENGLISH -> "eng"
+                    OcrScript.VIETNAMESE -> "vie"
+                    OcrScript.SPANISH -> "spa"
                     OcrScript.CHINESE -> "chi_sim"
                 }
                 val dataRoot = prepareLanguageData(language)

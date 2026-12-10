@@ -12,9 +12,12 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+val tesseractAar = providers.gradleProperty("purehubTesseractAar").orNull
+
 android {
     namespace = "com.purehub.app"
     compileSdk = 36
+    ndkVersion = "27.1.12297006"
 
     defaultConfig {
         applicationId = "net.nikifx.purehub"
@@ -110,6 +113,10 @@ android {
 
     sourceSets {
         getByName("androidTest").assets.srcDir("$projectDir/schemas")
+        if (tesseractAar != null) {
+            getByName("standard").java.setSrcDirs(listOf("src/fdroid/java"))
+            getByName("standard").assets.srcDir("src/fdroid/assets")
+        }
     }
 
     // Unit and instrumentation tests run in dedicated CI tasks. Production code
@@ -167,10 +174,14 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
     implementation("androidx.camera:camera-view:$cameraxVersion")
     implementation("androidx.camera:camera-video:$cameraxVersion")
-    "standardImplementation"("com.google.mlkit:text-recognition:16.0.1")
-    "standardImplementation"("com.google.mlkit:text-recognition-chinese:16.0.1")
+    if (tesseractAar != null) {
+        "standardImplementation"(files(tesseractAar))
+    } else {
+        "standardImplementation"("com.google.mlkit:text-recognition:16.0.1")
+        "standardImplementation"("com.google.mlkit:text-recognition-chinese:16.0.1")
+    }
     "fdroidImplementation"("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
-    "fdroidImplementation"("com.google.code.findbugs:jsr305:3.0.2")
+    implementation("com.google.code.findbugs:jsr305:3.0.2")
     implementation("com.google.zxing:core:3.5.4")
 
     implementation(composeBom)
