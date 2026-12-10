@@ -83,17 +83,19 @@ internal fun LunarYearPanel(
     }
 }
 
-internal fun yearHolidays(year: Int, region: LunarRegion, language: AppLanguage): List<Pair<LocalDate, String>> {
-    val solarHolidays = buildList {
-        add(LocalDate.of(year, 1, 1) to appText(language, "New Year's Day", "Tết Dương lịch", "元旦", "Año Nuevo"))
-        add(LocalDate.of(year, 5, 1) to appText(language, "International Workers' Day", "Quốc tế Lao động", "国际劳动节", "Día del Trabajo"))
-        if (region == LunarRegion.Vietnam) {
-            add(LocalDate.of(year, 4, 30) to appText(language, "Reunification Day", "Ngày Giải phóng miền Nam", "越南统一日", "Día de la Reunificación"))
-            add(LocalDate.of(year, 9, 2) to appText(language, "Vietnam National Day", "Quốc khánh Việt Nam", "越南国庆节", "Día Nacional de Vietnam"))
-        } else {
-            add(LocalDate.of(year, 10, 1) to appText(language, "China National Day", "Quốc khánh Trung Quốc", "中国国庆节", "Día Nacional de China"))
-        }
+internal fun solarHolidays(year: Int, region: LunarRegion, language: AppLanguage): List<Pair<LocalDate, String>> = buildList {
+    add(LocalDate.of(year, 1, 1) to appText(language, "New Year's Day", "Tết Dương lịch", "元旦", "Año Nuevo"))
+    add(LocalDate.of(year, 5, 1) to appText(language, "International Workers' Day", "Quốc tế Lao động", "国际劳动节", "Día del Trabajo"))
+    if (region == LunarRegion.Vietnam) {
+        add(LocalDate.of(year, 4, 30) to appText(language, "Reunification Day", "Ngày Giải phóng miền Nam", "越南统一日", "Día de la Reunificación"))
+        add(LocalDate.of(year, 9, 2) to appText(language, "Vietnam National Day", "Quốc khánh Việt Nam", "越南国庆节", "Día Nacional de Vietnam"))
+    } else {
+        add(LocalDate.of(year, 10, 1) to appText(language, "China National Day", "Quốc khánh Trung Quốc", "中国国庆节", "Día Nacional de China"))
     }
+}
+
+
+internal fun yearHolidays(year: Int, region: LunarRegion, language: AppLanguage): List<Pair<LocalDate, String>> {
     val vietnameseObservances = setOf("Tết Hàn Thực", "Giỗ Tổ Hùng Vương", "Phật Đản", "Vu Lan", "Ông Công Ông Táo")
     val lunarHolidays = (1..Year.of(year).length()).mapNotNull { day ->
         val date = LocalDate.ofYearDay(year, day)
@@ -111,5 +113,5 @@ internal fun yearHolidays(year: Int, region: LunarRegion, language: AppLanguage)
         }
         date to title
     }
-    return (solarHolidays + lunarHolidays).sortedBy { it.first }
+    return (solarHolidays(year, region, language) + lunarHolidays).sortedBy { it.first }
 }

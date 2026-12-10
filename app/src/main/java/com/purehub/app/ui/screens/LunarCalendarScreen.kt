@@ -2,6 +2,10 @@ package com.purehub.app.ui.screens
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.content.ActivityNotFoundException
+import android.provider.CalendarContract
+import java.time.ZoneOffset
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Build
@@ -120,7 +124,19 @@ fun LunarCalendarScreen(innerPadding: PaddingValues, embedded: Boolean = false) 
             Text(regionLabel(region, language), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    selected?.let { date -> ModalBottomSheet(onDismissRequest = { selected = null }) { DetailsSheet(LunarCalendarConverter.details(date, region), language, region) { quickEventDate = date; selected = null; section = LunarSection.Events } } }
+    selected?.let { date ->
+        val details = remember(date, region) { LunarCalendarConverter.details(date, region) }
+        ModalBottomSheet(onDismissRequest = { selected = null }) {
+            DetailsSheet(details, language, region, events, updateEvents = {
+                events = it
+                eventRepository.save(it)
+            }) {
+                quickEventDate = date
+                selected = null
+                section = LunarSection.Events
+            }
+        }
+    }
 }
 
 @Composable
@@ -549,16 +565,95 @@ private fun MarkerBadge(details: LunarDayDetails) {
     }
 }
 
-@Composable private fun DetailsSheet(details: LunarDayDetails, language: AppLanguage, region: LunarRegion, addReminder: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+@Composable
+private fun DetailsSheet(
+    details: LunarDayDetails,
+    language: AppLanguage,
+    region: LunarRegion,
+    events: List<LunarEvent>,
+    updateEvents: (List<LunarEvent>) -> Unit,
+    addReminder: () -> Unit,
+) {
+    val context = LocalContext.current
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val lunar = details.lunarDate
+    val date = details.solarDate
+    val marker = details.traditionalMarker
+    val holiday = LunarCalendarConverter.describeDate(date, region).holidayLabel.takeUnless { lunar.isLeapMonth }
+    val monthlyTitle = when (lunar.day) {
+        1 -> localizedMarker("Mùng một", language)
+        15 -> localizedMarker("Ngày rằm", language)
+        else -> null
+    }
+    val reminderOptions = listOfNotNull(
+        monthlyTitle?.let { LunarEventRecurrence.Monthly to it },
+        holiday?.let { LunarEventRecurrence.Yearly to localizedMarker(it, language) },
+    )
+    val solarHoliday = solarHolidays(date.year, region, language).firstOrNull { it.first == date }?.second
+    var calendarUnavailable by remember(date) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(appText(language, "Day details", "Chi tiết ngày", "日期详情", "Detalles del día"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
         Text("${details.solarDate} · ${details.lunarDate.displayText}", style = MaterialTheme.typography.titleMedium, color = LunarViolet)
         DetailRow(appText(language, "Can Chi", "Can Chi", "干支", "Can Chi"), "${details.canChiDay} · ${details.canChiMonth} · ${details.canChiYear}")
+        DetailRow(appText(language, "12 day officers", "12 Trực", "十二建除", "Doce regentes del día"),
+            dayOfficerName(LunarCalendarConverter.dayOfficerIndex(date, region), language))
+        Text(appText(language, "Traditional classification based on solar terms.", "Cách phân loại ngày theo tiết khí trong lịch truyền thống.", "按节气划分的传统历法分类。", "Clasificación tradicional basada en los términos solares."), style = MaterialTheme.typography.bodySmall)
         DetailRow(appText(language, "Auspicious hours", "Giờ hoàng đạo", "吉时", "Horas favorables"), details.auspiciousHours.joinToString(" · "))
         details.solarTerm?.let { DetailRow(appText(language, "Solar term", "Tiết khí", "节气", "Término solar"), localizedMarker(it, language)) }
         details.traditionalMarker?.let { DetailRow(appText(language, "Traditional marker", "Mốc truyền thống", "传统节日", "Marcador tradicional"), localizedMarker(it, language)) }
         DetailRow(appText(language, "Estimated moon illumination", "Độ sáng trăng ước tính", "月光照明估算", "Iluminación lunar estimada"), "${details.moonIlluminationPercent}%")
         Text(regionLabel(region, language), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (region == LunarRegion.Vietnam && !lunar.isLeapMonth) {
+            vietnamFestivalNote(marker, language)?.let {
+                DetailRow(appText(language, "Customs", "Phong tục", "习俗", "Costumbres"), it)
+            }
+        }
+        reminderOptions.forEach { (recurrence, lunarTitle) ->
+            val monthly = recurrence == LunarEventRecurrence.Monthly
+            val reminderId = if (monthly) "almanac-monthly-${lunar.day}" else "almanac-yearly-${lunar.month}-${lunar.day}"
+            val reminder = events.firstOrNull { it.id == reminderId }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    if (monthly) appText(language, "Remind monthly · 08:00", "Nhắc hằng tháng · 08:00", "每月提醒 · 08:00", "Aviso mensual · 08:00")
+                    else appText(language, "Remind yearly · 08:00", "Nhắc hằng năm · 08:00", "每年提醒 · 08:00", "Aviso anual · 08:00"),
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(checked = reminder?.enabled == true && reminder.deletedAtEpochMs == null, onCheckedChange = { enabled ->
+                    val updated = reminder?.copy(enabled = enabled, deletedAtEpochMs = null) ?: LunarEvent(
+                        id = reminderId,
+                        title = lunarTitle,
+                        day = lunar.day,
+                        month = if (monthly) 1 else lunar.month,
+                        category = LunarEventCategory.Worship,
+                        recurrence = recurrence,
+                    )
+                    updateEvents(events.filterNot { it.id == reminderId } + updated)
+                    if (enabled && Build.VERSION.SDK_INT >= 33 &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    ) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                })
+            }
+        }
+        if (solarHoliday != null) {
+            DetailRow(appText(language, "Solar holiday", "Lễ dương lịch", "公历节日", "Festivo del calendario gregoriano"), solarHoliday)
+            OutlinedButton(onClick = {
+                val start = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+                val intent = Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
+                    .putExtra(CalendarContract.Events.TITLE, solarHoliday)
+                    .putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, true)
+                    .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start)
+                    .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, start + 86_400_000L)
+                    .putExtra(CalendarContract.Events.RRULE, "FREQ=YEARLY")
+                try {
+                    context.startActivity(intent)
+                } catch (_: ActivityNotFoundException) {
+                    calendarUnavailable = true
+                }
+            }, modifier = Modifier.fillMaxWidth()) {
+                Text(appText(language, "Add to device calendar", "Thêm vào lịch thiết bị", "添加到设备日历", "Añadir al calendario del dispositivo"))
+            }
+            if (calendarUnavailable) Text(appText(language, "No calendar app available", "Thiết bị chưa có ứng dụng lịch", "设备上没有日历应用", "No hay una app de calendario disponible"))
+        }
         Button(addReminder, Modifier.fillMaxWidth()) { Text(appText(language, "Add reminder", "Thêm nhắc việc", "添加提醒", "Añadir recordatorio")) }
     }
 }

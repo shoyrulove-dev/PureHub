@@ -224,12 +224,22 @@ object LunarCalendarConverter {
     /** Detects the local day in which the sun crosses a 15-degree term boundary. */
     private fun solarTermFor(date: LocalDate, region: LunarRegion): String? {
         val dayNumber = jdFromDate(date.dayOfMonth, date.monthValue, date.year)
-        fun sector(jd: Int): Int = floor(
-            sunLongitudeAA98(jd - 0.5 - region.timeZone / 24.0) / (2.0 * PI) * 24.0,
-        ).toInt().mod(24)
-        val start = sector(dayNumber)
-        val end = sector(dayNumber + 1)
+        val start = solarTermSector(dayNumber, region)
+        val end = solarTermSector(dayNumber + 1, region)
         return if (start != end) solarTerms[end] else null
+    }
+
+    private fun solarTermSector(dayNumber: Int, region: LunarRegion): Int = floor(
+        sunLongitudeAA98(dayNumber - 0.5 - region.timeZone / 24.0) / (2.0 * PI) * 24.0,
+    ).toInt().mod(24)
+
+    internal fun dayOfficerIndex(date: LocalDate, region: LunarRegion): Int {
+        val dayNumber = jdFromDate(date.dayOfMonth, date.monthValue, date.year)
+        // Use the new solar month on the local civil date of the crossing.
+        // Sector 21 (Lập xuân, 315°) begins the Dần month.
+        val sector = solarTermSector(dayNumber + 1, region)
+        val monthBranch = ((sector - 21).mod(24) / 2 + 2).mod(12)
+        return (dayNumber + 1 - monthBranch).mod(12)
     }
 
     private fun newMoonAA98(k: Double): Double {
