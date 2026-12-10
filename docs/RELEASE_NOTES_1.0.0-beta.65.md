@@ -4,3 +4,5 @@ Open Community to join PureHub Testers and opt in to the Google Play closed beta
 
 - The new Community card is available in English, Vietnamese, Simplified Chinese, and Spanish.
 - The Android release workflow verifies native debug symbols before publishing the signed app bundle.
+
+- The Android home calendar counts down to Christmas from December 20 and to New Year from December 26. Holiday greetings appear on Christmas Day and January 1–7 in all four app languages.

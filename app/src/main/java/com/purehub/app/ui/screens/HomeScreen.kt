@@ -23,6 +23,11 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -42,7 +47,16 @@ fun HomeScreen(
     innerPadding: PaddingValues,
     onOpenMiniApp: (MiniAppId) -> Unit,
 ) {
-    val today = LocalDate.now()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                today = LocalDate.now()
+                delay(30_000L)
+            }
+        }
+    }
     val lunarInfo = LunarCalendarConverter.describeDate(today)
     val language = LocalAppLanguage.current
     val largeText = LocalDensity.current.fontScale >= 1.5f
@@ -113,6 +127,14 @@ fun HomeScreen(
                         style = MaterialTheme.typography.titleMedium,
                         color = Color(0xFFD8B4FE),
                     )
+                    holidayHomeMessage(today, language)?.let { message ->
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFFFE7AD),
+                        )
+                    }
                     lunarInfo.holidayLabel?.let { LocalizedText(it, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFE9D5FF)) }
                 }
             }
