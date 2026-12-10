@@ -35,7 +35,7 @@ def download(url):
             if attempt == 3:
                 raise RuntimeError(f"Download failed: {url}") from error
             print(f"Retrying {url} after {error} (attempt {attempt}/3)", flush=True)
-            time.sleep(2 ** attempt)()
+            time.sleep(2 ** attempt)
 
 
 def extract(url, directory):
