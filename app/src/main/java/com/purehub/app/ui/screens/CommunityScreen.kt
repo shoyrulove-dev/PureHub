@@ -57,6 +57,8 @@ import org.json.JSONObject
 private const val TELEGRAM_DEEP_LINK = "tg://resolve?domain=PureHubCom"
 private const val TELEGRAM_WEB_LINK = "https://t.me/PureHubCom"
 private const val GITHUB_LINK = "https://github.com/shoyrulove-dev/PureHub"
+private const val PLAY_TEST_LINK = "https://play.google.com/apps/testing/net.nikifx.purehub"
+private const val PLAY_TESTERS_GROUP = "https://groups.google.com/g/purehub-testers"
 private const val GITHUB_FEEDBACK_LINK = "https://github.com/shoyrulove-dev/PureHub/issues/new/choose"
 private const val PURE_EARN_LINK = "https://earn.blissbiovn.com/?utm_source=purehub_android&utm_medium=community&utm_campaign=pureearn_launch"
 private const val PURE_STORE_LINK = "https://shop.blissbiovn.com/?utm_source=purehub_android&utm_medium=community&utm_campaign=purestore_link"
@@ -99,6 +101,38 @@ fun CommunityScreen(
                 Icon(Icons.Rounded.Groups, contentDescription = null, tint = Color(0xFFFFD166))
                 LocalizedText(appText(language, "Community", "Cộng đồng", "社区", "Comunidad"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = Color.White)
                 LocalizedText(appText(language, "Connect and get support.", "Kết nối và nhận hỗ trợ.", "交流并获得支持。", "Conecta y recibe ayuda."), color = Color(0xFFE9DDFF))
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                LocalizedText(
+                    appText(language, "Google Play Closed Beta", "Thử nghiệm kín trên CH Play", "Google Play 封闭测试", "Beta cerrada en Google Play"),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+                LocalizedText(
+                    appText(
+                        language,
+                        "Join PureHub Testers, then opt in with the same Google account to install or update PureHub from Google Play.",
+                        "Vào nhóm PureHub Testers, rồi dùng cùng tài khoản Google để tham gia thử nghiệm và cài hoặc cập nhật PureHub từ CH Play.",
+                        "先加入 PureHub Testers 群组，再用同一个 Google 账号报名，即可通过 Google Play 安装或更新 PureHub。",
+                        "Únete a PureHub Testers y, con la misma cuenta de Google, inscríbete para instalar o actualizar PureHub desde Google Play.",
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Button(modifier = Modifier.fillMaxWidth(), onClick = { openUri(PLAY_TEST_LINK) }) {
+                    LocalizedText(appText(language, "Join on Google Play", "Tham gia trên CH Play", "在 Google Play 报名", "Participar en Google Play"))
+                }
+                OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { openUri(PLAY_TESTERS_GROUP) }) {
+                    LocalizedText(appText(language, "Open tester group", "Mở nhóm kiểm thử", "打开测试群组", "Abrir grupo de testers"))
+                }
             }
         }
 
