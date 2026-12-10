@@ -5,12 +5,10 @@ on:
     branches: [main]
     paths:
       - "pwa/**"
-      - "vercel.json"
       - ".github/workflows/web-ci.yml"
   pull_request:
     paths:
       - "pwa/**"
-      - "vercel.json"
       - ".github/workflows/web-ci.yml"
 
 permissions:
@@ -23,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24.22.1"
           cache: npm
           cache-dependency-path: pwa/package-lock.json
       - run: npm ci
