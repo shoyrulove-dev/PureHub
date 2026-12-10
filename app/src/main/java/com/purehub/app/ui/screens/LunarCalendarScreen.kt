@@ -64,7 +64,7 @@ import androidx.core.content.ContextCompat
 private val LunarViolet = Color(0xFF7C3AED)
 private val LunarGold = Color(0xFFF5B942)
 private val LunarNight = Color(0xFF19122E)
-private enum class LunarSection { Calendar, Convert, Upcoming, Events, Export, Moon, Method }
+private enum class LunarSection { Calendar, Year, Convert, Upcoming, Events, Export, Moon, Method }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,6 +83,8 @@ fun LunarCalendarScreen(innerPadding: PaddingValues, embedded: Boolean = false) 
     val today = LocalDate.now()
     val days = remember(month) { monthCells(month) }
     val formatter = remember(language) { DateTimeFormatter.ofPattern("MMMM yyyy", language.locale()) }
+    val sectionScroll = rememberScrollState()
+    LaunchedEffect(section) { sectionScroll.scrollTo(0) }
     ModalNavigationDrawer(
         drawerState = drawerState,
         gesturesEnabled = true,
@@ -96,7 +98,7 @@ fun LunarCalendarScreen(innerPadding: PaddingValues, embedded: Boolean = false) 
             }
         },
     ) {
-        Column(Modifier.fillMaxSize().padding(innerPadding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxSize().padding(innerPadding).verticalScroll(sectionScroll).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             TodayCard(LunarCalendarConverter.details(today, region), language, { month = YearMonth.now(); selected = today }) { scope.launch { drawerState.open() } }
             SectionHeading(section, language) { scope.launch { drawerState.open() } }
             when (section) {
@@ -104,6 +106,10 @@ fun LunarCalendarScreen(innerPadding: PaddingValues, embedded: Boolean = false) 
                     CalendarPanel(month, formatter, language, days, today, region, events, { month = month.minusMonths(1) }, { month = month.plusMonths(1) }) { selected = it }
                     UpcomingPreview(language, today, region) { section = LunarSection.Upcoming }
                 }
+                LunarSection.Year -> LunarYearPanel(month.year, region, language, openMonth = {
+                    month = it
+                    section = LunarSection.Calendar
+                }, openDate = { selected = it })
                 LunarSection.Convert -> ConversionPanel(language, region)
                 LunarSection.Upcoming -> UpcomingPanel(language, today, region) { selected = it }
                 LunarSection.Events -> EventsPanel(language, region, events, quickEventDate, { quickEventDate = null }) { updated -> events = updated; eventRepository.save(updated) }
@@ -143,6 +149,7 @@ private fun LunarDrawer(language: AppLanguage, current: LunarSection, region: Lu
             }
             listOf(
                 Triple(LunarSection.Calendar, Icons.Rounded.CalendarMonth, appText(language, "Calendar", "Lịch tháng", "月历", "Calendario")),
+                Triple(LunarSection.Year, Icons.Rounded.Celebration, appText(language, "Year & holidays", "Lịch năm & lễ", "年历与节日", "Año y festivos")),
                 Triple(LunarSection.Convert, Icons.AutoMirrored.Rounded.CompareArrows, appText(language, "Date converter", "Đổi ngày", "日期转换", "Conversor")),
                 Triple(LunarSection.Upcoming, Icons.Rounded.EventRepeat, appText(language, "Upcoming", "Sắp tới", "近期", "Próximos")),
                 Triple(LunarSection.Events, Icons.Rounded.FamilyRestroom, appText(language, "Reminders", "Nhắc việc", "提醒", "Recordatorios")),
@@ -151,11 +158,11 @@ private fun LunarDrawer(language: AppLanguage, current: LunarSection, region: Lu
                 Triple(LunarSection.Method, Icons.Rounded.Info, appText(language, "Method", "Phương pháp", "算法", "Método")),
             ).forEach { (item, icon, label) ->
                 NavigationDrawerItem(
-                    label = { Text(label, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge) },
+                    label = { Text(label, style = MaterialTheme.typography.labelLarge) },
                     selected = current == item,
                     icon = { Icon(icon, null) },
                     onClick = { select(item) },
-                    modifier = Modifier.height(48.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
                     colors = NavigationDrawerItemDefaults.colors(
                         selectedContainerColor = LunarViolet,
                         selectedIconColor = Color.White,
@@ -180,6 +187,7 @@ private fun LunarDrawer(language: AppLanguage, current: LunarSection, region: Lu
 private fun SectionHeading(section: LunarSection, language: AppLanguage, openMenu: () -> Unit) {
     val title = when (section) {
         LunarSection.Calendar -> appText(language, "Month calendar", "Lịch tháng", "月历", "Calendario mensual")
+        LunarSection.Year -> appText(language, "Year & holidays", "Lịch năm và ngày lễ", "年历与节日", "Año y festivos")
         LunarSection.Convert -> appText(language, "Date converter", "Đổi ngày", "日期转换", "Conversor de fechas")
         LunarSection.Upcoming -> appText(language, "Upcoming days", "Ngày sắp tới", "近期日期", "Próximos días")
         LunarSection.Events -> appText(language, "Family reminders", "Nhắc việc gia đình", "家庭提醒", "Recordatorios familiares")
@@ -190,7 +198,7 @@ private fun SectionHeading(section: LunarSection, language: AppLanguage, openMen
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         FilledTonalIconButton(onClick = openMenu, colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = LunarViolet.copy(alpha = .14f))) { Icon(Icons.Rounded.Menu, null, tint = LunarViolet) }
         Spacer(Modifier.width(10.dp))
-        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, maxLines = 1)
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
     }
 }
 
@@ -554,7 +562,7 @@ private fun nextEventLabel(event: LunarEvent, region: LunarRegion, language: App
     }
 }
 
-private fun localizedMarker(value: String, language: AppLanguage): String {
+internal fun localizedMarker(value: String, language: AppLanguage): String {
     if (language == AppLanguage.Vietnamese) return value
     val translations = mapOf(
         "Tết Nguyên Đán" to listOf("Vietnamese Lunar New Year", "越南春节", "Año Nuevo lunar vietnamita"),
