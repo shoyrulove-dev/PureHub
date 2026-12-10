@@ -52,6 +52,26 @@ object LunarCalendarConverter {
         "15-8" to "Tết Trung Thu",
         "23-12" to "Ông Công Ông Táo",
     )
+    private val chinaHolidayMap = mapOf(
+        "1-1" to "春节",
+        "15-1" to "元宵节",
+        "5-5" to "端午节",
+        "7-7" to "七夕",
+        "15-8" to "中秋节",
+        "9-9" to "重阳节",
+        "8-12" to "腊八节",
+    )
+
+    private fun lunarHoliday(date: LocalDate, lunar: LunarDate, region: LunarRegion): String? {
+        if (lunar.isLeapMonth) return null
+        val key = "${lunar.day}-${lunar.month}"
+        if (region == LunarRegion.Vietnam) return holidayMap[key]
+        if (lunar.month == 12 && lunar.day >= 29 && convertSolarToLunar(date.plusDays(1), region).month == 1) {
+            return "除夕"
+        }
+        return chinaHolidayMap[key]
+    }
+
     // Index 0 starts at solar longitude 0° (the March equinox).
     private val solarTerms = listOf(
         "Xuân phân", "Thanh minh", "Cốc vũ", "Lập hạ", "Tiểu mãn", "Mang chủng",
@@ -86,7 +106,7 @@ object LunarCalendarConverter {
         return LunarDateDescription(
             lunarDate = lunar,
             canchiLabel = "Year $canChiYear • Month $canChiMonth • Day $canChiDay",
-            holidayLabel = holidayMap["${lunar.day}-${lunar.month}"],
+            holidayLabel = lunarHoliday(date, lunar, region),
         )
     }
 
@@ -111,10 +131,11 @@ object LunarCalendarConverter {
         val day = "${stemFor(julianDay + 9)} ${branchFor(dayBranch)}"
         val auspicious = auspiciousHourBranches[dayBranch % 6]
         val illumination = (50 - 50 * kotlin.math.cos(((lunar.day - 1).coerceIn(0, 29) / 29.53) * PI * 2)).toInt().coerceIn(0, 100)
+        val solarTerm = solarTermFor(date, region)
         return LunarDayDetails(
             solarDate = date, lunarDate = lunar, canChiYear = year, canChiMonth = month, canChiDay = day,
-            auspiciousHours = auspicious, solarTerm = solarTermFor(date, region),
-            traditionalMarker = holidayMap["${lunar.day}-${lunar.month}"] ?: when (lunar.day) { 1 -> "Mùng một"; 15 -> "Ngày rằm"; else -> null },
+            auspiciousHours = auspicious, solarTerm = solarTerm,
+            traditionalMarker = lunarHoliday(date, lunar, region) ?: solarTerm?.takeIf { region == LunarRegion.China && it == "Thanh minh" }?.let { "清明节" } ?: when (lunar.day) { 1 -> "Mùng một"; 15 -> "Ngày rằm"; else -> null },
             moonIlluminationPercent = illumination,
         )
     }

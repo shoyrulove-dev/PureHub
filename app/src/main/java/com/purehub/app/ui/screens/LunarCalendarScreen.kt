@@ -15,9 +15,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
@@ -44,6 +41,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.purehub.app.feature.lunar.LunarCalendarConverter
+import com.purehub.app.feature.lunar.ChinaHolidaySchedule
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.purehub.app.feature.lunar.LunarDayDetails
 import com.purehub.app.feature.lunar.LunarAstronomy
 import com.purehub.app.feature.lunar.LunarEvent
@@ -227,9 +227,21 @@ private fun CalendarPanel(month: YearMonth, formatter: DateTimeFormatter, langua
                 Text(month.format(formatter), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
                 IconButton(onClick = next) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null) }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { weekLabels(language).forEach { Text(it, Modifier.width(40.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
-            LazyVerticalGrid(columns = GridCells.Fixed(7), userScrollEnabled = false, modifier = Modifier.height(360.dp), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                items(days) { day -> if (day == null) Box(Modifier.heightIn(min = 52.dp)) else DayCell(day, today, region, events) { select(day) } }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                weekLabels(language).forEach {
+                    Text(it, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
+            }
+            days.chunked(7).forEach { week ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    repeat(7) { index ->
+                        Box(Modifier.weight(1f)) {
+                            week.getOrNull(index)?.let { day -> DayCell(day, today, region, events) { select(day) } }
+                        }
+                    }
+                }
             }
         }
     }
@@ -314,7 +326,7 @@ private fun EventsPanel(language: AppLanguage, region: LunarRegion, events: List
         val date = quickDate ?: return@LaunchedEffect
         val lunar = quickLunar ?: return@LaunchedEffect
         val holiday = LunarCalendarConverter.describeDate(date, region).holidayLabel
-            ?.takeUnless { lunar.isLeapMonth }
+            ?.takeUnless { lunar.isLeapMonth || it == "除夕" }
         val monthly = holiday == null && lunar.day in listOf(1, 15)
         title = when {
             holiday != null -> localizedMarker(holiday, language)
@@ -555,12 +567,20 @@ private fun MarkerBadge(details: LunarDayDetails) {
 
 @Composable private fun DayCell(date: LocalDate, today: LocalDate, region: LunarRegion, events: List<LunarEvent>, open: () -> Unit) {
     val detail = LunarCalendarConverter.details(date, region)
+    val period = if (region == LunarRegion.China) ChinaHolidaySchedule.periodOn(date) else null
+    val language = LocalAppLanguage.current
     val hasEvent = events.any { event -> event.enabled && event.deletedAtEpochMs == null && event.day == detail.lunarDate.day && (event.recurrence == LunarEventRecurrence.Monthly || event.month == detail.lunarDate.month) }
     Surface(shape = RoundedCornerShape(14.dp), color = if (date == today) LunarViolet.copy(alpha = .16f) else MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().clickable(onClick = open)) {
         Column(Modifier.padding(horizontal = 6.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
             Text("${detail.lunarDate.day}/${detail.lunarDate.month}${if (detail.lunarDate.isLeapMonth) "*" else ""}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (detail.traditionalMarker != null || detail.solarTerm != null || hasEvent) Text(if (hasEvent) "◆" else if (detail.solarTerm != null) "☀" else "●", color = if (hasEvent) LunarViolet else LunarGold, style = MaterialTheme.typography.labelSmall)
+            if (period != null) {
+                val makeup = date in period.makeupDays
+                val status = chinaScheduleLabel(makeup, language)
+                Text(if (makeup) "班" else "休", Modifier.semantics { contentDescription = status },
+                    color = if (makeup) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            } else if (detail.traditionalMarker != null || detail.solarTerm != null || hasEvent) Text(if (hasEvent) "◆" else if (detail.solarTerm != null) "☀" else "●", color = if (hasEvent) LunarViolet else LunarGold, style = MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -587,13 +607,22 @@ private fun DetailsSheet(
     }
     val reminderOptions = listOfNotNull(
         monthlyTitle?.let { LunarEventRecurrence.Monthly to it },
-        holiday?.let { LunarEventRecurrence.Yearly to localizedMarker(it, language) },
+        holiday?.takeUnless { it == "除夕" }?.let { LunarEventRecurrence.Yearly to localizedMarker(it, language) },
     )
     val solarHoliday = solarHolidays(date.year, region, language).firstOrNull { it.first == date }?.second
+    val period = if (region == LunarRegion.China) ChinaHolidaySchedule.periodOn(date) else null
     var calendarUnavailable by remember(date) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(appText(language, "Day details", "Chi tiết ngày", "日期详情", "Detalles del día"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
-        Text("${details.solarDate} · ${details.lunarDate.displayText}", style = MaterialTheme.typography.titleMedium, color = LunarViolet)
+        Text("${details.solarDate} · ${lunar.day}/${lunar.month}/${lunar.year}${leapLabel(lunar.isLeapMonth, language)}", style = MaterialTheme.typography.titleMedium, color = LunarViolet)
+        if (period != null) {
+            val name = localizedMarker(period.name, language)
+            val dateFormat = DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(language.locale())
+            val dates = if (period.start == period.end) period.start.format(dateFormat)
+                else "${period.start.format(dateFormat)} – ${period.end.format(dateFormat)}"
+            DetailRow(chinaScheduleLabel(date in period.makeupDays, language), name)
+            Text(dates, style = MaterialTheme.typography.bodyMedium)
+        }
         DetailRow(appText(language, "Can Chi", "Can Chi", "干支", "Can Chi"), "${details.canChiDay} · ${details.canChiMonth} · ${details.canChiYear}")
         DetailRow(appText(language, "12 day officers", "12 Trực", "十二建除", "Doce regentes del día"),
             dayOfficerName(LunarCalendarConverter.dayOfficerIndex(date, region), language))
@@ -603,8 +632,9 @@ private fun DetailsSheet(
         details.traditionalMarker?.let { DetailRow(appText(language, "Traditional marker", "Mốc truyền thống", "传统节日", "Marcador tradicional"), localizedMarker(it, language)) }
         DetailRow(appText(language, "Estimated moon illumination", "Độ sáng trăng ước tính", "月光照明估算", "Iluminación lunar estimada"), "${details.moonIlluminationPercent}%")
         Text(regionLabel(region, language), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (region == LunarRegion.Vietnam && !lunar.isLeapMonth) {
-            vietnamFestivalNote(marker, language)?.let {
+        if (!lunar.isLeapMonth || marker == "清明节") {
+            val note = if (region == LunarRegion.China) chinaFestivalNote(marker, language) else vietnamFestivalNote(marker, language)
+            note?.let {
                 DetailRow(appText(language, "Customs", "Phong tục", "习俗", "Costumbres"), it)
             }
         }
@@ -691,6 +721,7 @@ private fun nextEventLabel(event: LunarEvent, region: LunarRegion, language: App
 }
 
 internal fun localizedMarker(value: String, language: AppLanguage): String {
+    chinaHolidayName(value, language)?.let { return it }
     if (language == AppLanguage.Vietnamese) return value
     val translations = mapOf(
         "Tết Nguyên Đán" to listOf("Vietnamese Lunar New Year", "越南春节", "Año Nuevo lunar vietnamita"),

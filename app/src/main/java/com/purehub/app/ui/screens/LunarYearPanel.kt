@@ -54,6 +54,7 @@ internal fun LunarYearPanel(
     val monthFormat = remember(language) { DateTimeFormatter.ofPattern("LLL", language.locale()) }
     val dateFormat = remember(language) { DateTimeFormatter.ofPattern("EEE, d MMM", language.locale()) }
     val holidays = remember(year, region, language) { yearHolidays(year, region, language) }
+    if (region == LunarRegion.China) chinaScheduleUnavailable(year, language)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     Card {
         Column(Modifier.padding(8.dp)) {
             (1..12).chunked(3).forEach { months ->
@@ -96,22 +97,14 @@ internal fun solarHolidays(year: Int, region: LunarRegion, language: AppLanguage
 
 
 internal fun yearHolidays(year: Int, region: LunarRegion, language: AppLanguage): List<Pair<LocalDate, String>> {
-    val vietnameseObservances = setOf("Tết Hàn Thực", "Giỗ Tổ Hùng Vương", "Phật Đản", "Vu Lan", "Ông Công Ông Táo")
-    val lunarHolidays = (1..Year.of(year).length()).mapNotNull { day ->
+    val traditionalHolidays = (1..Year.of(year).length()).mapNotNull { day ->
         val date = LocalDate.ofYearDay(year, day)
-        val description = LunarCalendarConverter.describeDate(date, region)
-        val label = description.holidayLabel ?: return@mapNotNull null
-        if (description.lunarDate.isLeapMonth || (region == LunarRegion.China && label in vietnameseObservances)) return@mapNotNull null
-        val title = if (region == LunarRegion.China) {
-            when (label) {
-                "Tết Nguyên Đán" -> appText(language, "Spring Festival", "Tết Nguyên Đán", "春节", "Fiesta de la Primavera")
-                "Tết Đoan Ngọ" -> appText(language, "Dragon Boat Festival", "Tết Đoan Ngọ", "端午节", "Festival del Bote del Dragón")
-                else -> localizedMarker(label, language)
-            }
-        } else {
-            localizedMarker(label, language)
-        }
-        date to title
+        val label = LunarCalendarConverter.describeDate(date, region).holidayLabel
+            ?: if (region == LunarRegion.China &&
+                date.monthValue == 4 && date.dayOfMonth in 4..6 &&
+                LunarCalendarConverter.details(date, region).solarTerm == "Thanh minh"
+            ) "清明节" else return@mapNotNull null
+        date to localizedMarker(label, language)
     }
-    return (solarHolidays(year, region, language) + lunarHolidays).sortedBy { it.first }
+    return (solarHolidays(year, region, language) + traditionalHolidays).sortedBy { it.first }
 }
