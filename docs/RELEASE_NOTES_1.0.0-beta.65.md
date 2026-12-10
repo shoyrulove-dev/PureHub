@@ -8,3 +8,4 @@ Open Community to join PureHub Testers and opt in to the Google Play closed beta
 - The Android home calendar counts down to Christmas from December 20 and to New Year from December 26. Holiday greetings appear on Christmas Day and January 1–7 in all four app languages.
 
 - Lunar Calendar adds a 1900–2100 year browser with direct month navigation and a regional list of holidays and observances.
+- Lunar reminders add editable monthly presets for days 1 and 15, and prefill names for annual lunar holidays opened from day details.

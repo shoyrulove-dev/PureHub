@@ -292,11 +292,44 @@ private fun EventsPanel(language: AppLanguage, region: LunarRegion, events: List
     var offsets by remember { mutableStateOf(setOf(0)) }; var leapRule by remember { mutableStateOf(LunarLeapRule.MainMonth) }; var query by remember { mutableStateOf("") }
     var category by remember { mutableStateOf(LunarEventCategory.Family) }; var recurrence by remember { mutableStateOf(LunarEventRecurrence.Yearly) }
     var showTrash by remember { mutableStateOf(false) }; var categoryFilter by remember { mutableStateOf<LunarEventCategory?>(null) }
-    LaunchedEffect(quickLunar) { quickLunar?.let { day = it.day.toString(); month = it.month.toString(); leapRule = if (it.isLeapMonth) LunarLeapRule.LeapMonth else LunarLeapRule.MainMonth; consumeQuickDate() } }
+    val firstDayTitle = appText(language, "First lunar day", "Mùng một", "农历初一", "Primer día lunar")
+    val fullMoonTitle = appText(language, "Full moon day", "Ngày rằm", "农历十五", "Día de luna llena")
+    LaunchedEffect(quickDate, region) {
+        val date = quickDate ?: return@LaunchedEffect
+        val lunar = quickLunar ?: return@LaunchedEffect
+        val holiday = LunarCalendarConverter.describeDate(date, region).holidayLabel
+            ?.takeUnless { lunar.isLeapMonth }
+        val monthly = holiday == null && lunar.day in listOf(1, 15)
+        title = when {
+            holiday != null -> localizedMarker(holiday, language)
+            lunar.day == 1 -> firstDayTitle
+            lunar.day == 15 -> fullMoonTitle
+            else -> ""
+        }
+        day = lunar.day.toString()
+        month = lunar.month.toString()
+        recurrence = if (monthly) LunarEventRecurrence.Monthly else LunarEventRecurrence.Yearly
+        leapRule = if (lunar.isLeapMonth && !monthly) LunarLeapRule.LeapMonth else LunarLeapRule.MainMonth
+        consumeQuickDate()
+    }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(appText(language, "Private lunar reminders", "Nhắc ngày âm riêng tư", "私密农历提醒", "Recordatorios lunares privados"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(1 to firstDayTitle, 15 to fullMoonTitle).forEach { (lunarDay, label) ->
+                    OutlinedButton(
+                        onClick = {
+                            title = label
+                            day = lunarDay.toString()
+                            month = "1"
+                            recurrence = LunarEventRecurrence.Monthly
+                            leapRule = LunarLeapRule.MainMonth
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) { Text(label) }
+                }
+            }
             OutlinedTextField(title, { title = it.take(80) }, Modifier.fillMaxWidth(), label = { Text(appText(language, "Name", "Tên sự kiện", "名称", "Nombre")) }, singleLine = true)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 NumberField(day, { day = it }, appText(language, "Day", "Ngày", "日", "Día"), Modifier.weight(1f))
