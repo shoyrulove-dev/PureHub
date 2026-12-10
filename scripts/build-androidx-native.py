@@ -7,7 +7,9 @@ import json
 import subprocess
 import tarfile
 import tempfile
+import time
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 from zipfile import ZipFile
 
@@ -23,8 +25,17 @@ MODULES = (
 
 
 def download(url):
-    with urlopen(url, timeout=90) as response:
-        return response.read()
+    for attempt in range(1, 4):
+        try:
+            with urlopen(url, timeout=90) as response:
+                return response.read()
+        except (URLError, TimeoutError) as error:
+            if isinstance(error, HTTPError) and error.code not in (408, 429, 500, 502, 503, 504):
+                raise
+            if attempt == 3:
+                raise RuntimeError(f"Download failed: {url}") from error
+            print(f"Retrying {url} after {error} (attempt {attempt}/3)", flush=True)
+            time.sleep(2 ** attempt)()
 
 
 def extract(url, directory):

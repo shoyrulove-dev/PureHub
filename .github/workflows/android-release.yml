@@ -45,7 +45,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.13"
-      - name: Build native dependencies with symbols
+      - name: Install Android native build tools
         shell: bash
         run: |
           sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Android SDK root is unavailable}}"
@@ -62,6 +62,10 @@ jobs:
             sdkmanager="${tools_dir}/cmdline-tools/bin/sdkmanager"
           fi
           "${sdkmanager}" --sdk_root="${sdk}" "platforms;android-35" "platforms;android-36" "ndk;27.1.12297006" "cmake;3.22.1"
+      - name: Build AndroidX libraries with symbols
+        shell: bash
+        run: |
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Android SDK root is unavailable}}"
           native_dir="${RUNNER_TEMP}/purehub-native"
           cmake="${sdk}/cmake/3.22.1/bin"
           ndk="${sdk}/ndk/27.1.12297006"
@@ -69,6 +73,11 @@ jobs:
           python3 scripts/build-androidx-native.py "${native_dir}/maven" \
             --cmake "${cmake}/cmake" --ninja "${cmake}/ninja" \
             --toolchain "${ndk}/build/cmake/android.toolchain.cmake"
+          echo "ORG_GRADLE_PROJECT_purehubAndroidxNativeRepo=${native_dir}/maven" >> "${GITHUB_ENV}"
+      - name: Build Tesseract with symbols
+        shell: bash
+        run: |
+          native_dir="${RUNNER_TEMP}/purehub-native"
           tesseract="${native_dir}/tesseract"
           git init "${tesseract}"
           git -C "${tesseract}" fetch --depth=1 https://github.com/adaptech-cz/Tesseract4Android.git 15c534717b1cb58261b58d4e4c1200c7f81f668c
@@ -79,7 +88,7 @@ jobs:
           aar="${tesseract}/tesseract4android/build/outputs/aar/tesseract4android-standard-release.aar"
           test -s "${aar}"
           echo "ORG_GRADLE_PROJECT_purehubTesseractAar=${aar}" >> "${GITHUB_ENV}"
-          echo "ORG_GRADLE_PROJECT_purehubAndroidxNativeRepo=${native_dir}/maven" >> "${GITHUB_ENV}"
+
       - run: chmod +x gradlew
       - name: Tune Gradle memory for the release runner
         shell: bash
