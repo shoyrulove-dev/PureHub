@@ -36,8 +36,15 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import com.purehub.app.ui.LocalizedText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
@@ -59,6 +66,46 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val diagnostics = buildLocalDiagnosticReport(context, language)
+    var showFeedback by rememberSaveable { mutableStateOf(false) }
+    var feedbackTool by rememberSaveable { mutableStateOf("") }
+    val feedbackLabel = appText(language, "Send feedback", "Gửi phản hồi", "发送反馈", "Enviar comentarios")
+    if (showFeedback) {
+        AlertDialog(
+            onDismissRequest = { showFeedback = false },
+            title = { LocalizedText(feedbackLabel) },
+            text = {
+                OutlinedTextField(
+                    value = feedbackTool,
+                    onValueChange = { feedbackTool = it },
+                    label = { LocalizedText(appText(language, "Tool name", "Tên công cụ", "工具名称", "Nombre de la herramienta")) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val report = buildString {
+                        appendLine("PureHub ${BuildConfig.VERSION_NAME}")
+                        appendLine("Android ${Build.VERSION.RELEASE}")
+                        appendLine(appText(language, "Tool", "Công cụ", "工具", "Herramienta") + ": " + feedbackTool.trim())
+                        appendLine()
+                        appendLine(appText(language, "What happened?", "Bạn gặp vấn đề gì?", "遇到了什么问题？", "¿Qué ocurrió?"))
+                        appendLine()
+                        appendLine(appText(language, "Steps to reproduce", "Các bước để gặp lại lỗi", "复现步骤", "Pasos para reproducirlo"))
+                    }
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("PureHub feedback", report))
+                    showFeedback = false
+                }) {
+                    LocalizedText(appText(language, "Copy template", "Sao chép mẫu", "复制模板", "Copiar plantilla"))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFeedback = false }) {
+                    LocalizedText(appText(language, "Close", "Đóng", "关闭", "Cerrar"))
+                }
+            },
+        )
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -121,7 +168,7 @@ fun SettingsScreen(
                                 containerColor = if (item == language) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
                                 contentColor = if (item == language) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
-                        ) { LocalizedText("${if (item == language) "✓ " else ""}${item.compactLabel}", maxLines = 1) }
+                        ) { LocalizedText(item.compactLabel, maxLines = 1) }
                     }
                 }
             }
@@ -199,6 +246,12 @@ fun SettingsScreen(
                         LocalizedText(" " + appText(language, "Report a problem", "Báo lỗi", "报告问题", "Informar un problema"))
                     }
                 }
+            }
+            OutlinedButton(
+                onClick = { showFeedback = true },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) {
+                LocalizedText(feedbackLabel)
             }
             EncryptedBackupCard()
             ToolVisibilityManagerCard()

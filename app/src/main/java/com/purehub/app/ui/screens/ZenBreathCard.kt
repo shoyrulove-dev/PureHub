@@ -110,7 +110,6 @@ fun ZenBreathCard() {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             FlagshipSuiteHeader(
-                eyebrow = "Zen Suite flagship",
                 title = "Zen Breath",
                 description = "A gentle breathing coach with clear pacing, accessible motion, and private session goals.",
             )

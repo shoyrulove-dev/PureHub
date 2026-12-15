@@ -56,6 +56,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.purehub.app.feature.docpdf.CapturedDocPage
 import com.purehub.app.feature.docpdf.CropAdjustments
@@ -63,10 +65,13 @@ import com.purehub.app.feature.docpdf.DocPdfRepository
 import com.purehub.app.feature.docpdf.ExportedPdf
 import com.purehub.app.feature.docpdf.ImportedPdf
 import com.purehub.app.feature.docpdf.PdfToolboxRepository
+import com.purehub.app.feature.docpdf.PdfPageException
 import com.purehub.app.feature.docpdf.VisualSignature
 import com.purehub.app.ui.LocalSnackbarHostState
 import com.purehub.app.ui.LocalAppLanguage
 import com.purehub.app.ui.translateUiText
+import com.purehub.app.ui.appText
+import kotlinx.coroutines.CancellationException
 import java.util.concurrent.Executor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -84,6 +89,8 @@ fun DocToPdfCard(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val lifecycleState by lifecycleOwner.lifecycle.currentStateAsState()
+    val previewsVisible = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
     val repository = remember { DocPdfRepository(context.applicationContext) }
     val pdfToolbox = remember { PdfToolboxRepository(context.applicationContext) }
     val snackbarHostState = LocalSnackbarHostState.current
@@ -106,6 +113,9 @@ fun DocToPdfCard(
     var documentTitle by rememberSaveable { mutableStateOf("purehub_doc") }
     var exportMessage by rememberSaveable { mutableStateOf("") }
     var exportedPdf by remember { mutableStateOf<ExportedPdf?>(null) }
+    var exportPage by remember { mutableIntStateOf(0) }
+    var exportPageCount by remember { mutableIntStateOf(0) }
+    var exportFailed by remember { mutableStateOf(false) }
     val importedPdfs = remember { mutableStateListOf<ImportedPdf>() }
     var rangeStart by rememberSaveable { mutableStateOf("1") }
     var rangeEnd by rememberSaveable { mutableStateOf("1") }
@@ -271,9 +281,9 @@ fun DocToPdfCard(
             } else {
                 val selectedPage = pages.getOrNull(selectedPageIndex)
                 selectedPage?.let { page ->
-                    val largeBitmap = remember(page.file.absolutePath, page.file.lastModified()) {
-                        BitmapFactory.decodeFile(page.file.absolutePath)
-                    }
+                    val largeBitmap = if (previewsVisible) {
+                        remember(page.file.absolutePath, page.file.lastModified()) { decodePdfPreview(page.file, 960) }
+                    } else null
                     largeBitmap?.let {
                         Image(
                             bitmap = it.asImageBitmap(),
@@ -290,9 +300,9 @@ fun DocToPdfCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     pages.forEachIndexed { index, page ->
-                        val bitmap = remember(page.file.absolutePath, page.file.lastModified()) {
-                            BitmapFactory.decodeFile(page.file.absolutePath)
-                        }
+                        val bitmap = if (previewsVisible) {
+                            remember(page.file.absolutePath, page.file.lastModified()) { decodePdfPreview(page.file, 192) }
+                        } else null
                         Card(
                             modifier = Modifier.padding(vertical = 4.dp),
                             onClick = { selectedPageIndex = index },
@@ -327,14 +337,47 @@ fun DocToPdfCard(
                     LocalizedText("Import images")
                 }
                 Button(
-                    enabled = pages.isNotEmpty(),
+                    enabled = pages.isNotEmpty() && exportPage == 0 && !pdfBusy,
                     onClick = {
-                        exportedPdf = repository.exportPdf(pages, documentTitle)
-                        val searchable = pages.count { it.recognizedText.isNotBlank() }
-                        exportMessage = if (searchable > 0) "Saved searchable PDF ($searchable OCR page(s))." else "PDF exported locally."
-                        scope.launch { snackbarHostState.showSnackbar(translateUiText("PDF exported locally.", appLanguage)) }
+                        val draft = pages.toList()
+                        val title = documentTitle
+                        exportPageCount = draft.size
+                        exportPage = 1
+                        exportFailed = false
+                        exportedPdf = null
+                        scope.launch {
+                            try {
+                                exportedPdf = withContext(Dispatchers.IO) {
+                                    repository.exportPdf(draft, title) { index -> exportPage = index }
+                                }
+                                exportMessage = appText(appLanguage, "PDF saved", "Đã lưu PDF", "PDF 已保存", "PDF guardado")
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                exportFailed = true
+                                val page = (error as? PdfPageException)?.pageNumber
+                                exportMessage = if (page != null) {
+                                    appText(appLanguage, "Check page $page and try again.", "Kiểm tra trang $page rồi thử lại.", "请检查第 $page 页后重试。", "Revisa la página $page y vuelve a intentarlo.")
+                                } else {
+                                    appText(appLanguage, "Could not save the PDF.", "Không lưu được PDF.", "无法保存 PDF。", "No se pudo guardar el PDF.")
+                                }
+                            } finally {
+                                exportPage = 0
+                            }
+                        }
                     },
-                ) { LocalizedText("Export PDF") }
+                ) {
+                    LocalizedText(
+                        when {
+                            exportPage > 0 -> {
+                                val progress = "$exportPage/$exportPageCount"
+                                appText(appLanguage, "Exporting $progress", "Đang xuất $progress", "正在导出 $progress", "Exportando $progress")
+                            }
+                            exportFailed -> appText(appLanguage, "Retry export", "Xuất lại", "重新导出", "Reintentar")
+                            else -> translateUiText("Export PDF", appLanguage)
+                        },
+                    )
+                }
             }
 
             exportedPdf?.let { pdf ->
@@ -571,6 +614,18 @@ fun DocToPdfCard(
             }
         }
     }
+}
+
+private fun decodePdfPreview(file: java.io.File, longestEdge: Int): android.graphics.Bitmap? {
+    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.absolutePath, options)
+    var sample = 1
+    while (maxOf(options.outWidth, options.outHeight) / sample > longestEdge * 2) {
+        sample *= 2
+    }
+    options.inJustDecodeBounds = false
+    options.inSampleSize = sample
+    return BitmapFactory.decodeFile(file.absolutePath, options)
 }
 
 @Composable

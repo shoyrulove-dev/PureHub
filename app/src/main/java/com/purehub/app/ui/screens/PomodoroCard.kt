@@ -54,7 +54,6 @@ fun PomodoroCard(
         ) {
             if (!compact) {
                 FlagshipSuiteHeader(
-                    eyebrow = "Zen Suite flagship",
                     title = "Zen Pomodoro",
                     description = "Accurate focus timing, quick presets, private weekly progress, and on-device soundscapes.",
                 )

@@ -79,7 +79,6 @@ fun PasswordVaultCard() {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             FlagshipSuiteHeader(
-                eyebrow = "Security Suite flagship",
                 title = "Password Vault",
                 description = "Keep credentials protected with Android-backed encryption, guarded screenshots and sensitive clipboard cleanup.",
             )

@@ -27,6 +27,8 @@ data class ExportedPdf(
     val file: File,
 )
 
+class PdfPageException(val pageNumber: Int) : java.io.IOException()
+
 data class CropAdjustments(
     val left: Float = 0f,
     val top: Float = 0f,
@@ -137,6 +139,7 @@ class DocPdfRepository(
     fun exportPdf(
         pages: List<CapturedDocPage>,
         title: String,
+        onPage: (Int) -> Unit = {},
     ): ExportedPdf {
         val outputDirectory = File(
             context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS),
@@ -147,28 +150,38 @@ class DocPdfRepository(
             "${sanitizeFileName(title)}_${timestampFormat.format(Date())}.pdf",
         )
 
+        require(pages.isNotEmpty())
         val document = PdfDocument()
-        pages.forEachIndexed { index, page ->
-            val sourceBitmap = BitmapFactory.decodeFile(page.file.absolutePath) ?: return@forEachIndexed
-            val pageInfo = PdfDocument.PageInfo.Builder(1240, 1754, index + 1).create()
-            val pdfPage = document.startPage(pageInfo)
-            drawBitmapCentered(
-                canvas = pdfPage.canvas,
-                bitmap = sourceBitmap,
-                width = pageInfo.pageWidth,
-                height = pageInfo.pageHeight,
-            )
-            if (page.recognizedText.isNotBlank()) {
-                drawSearchableTextLayer(pdfPage.canvas, page.recognizedText)
+        try {
+            pages.forEachIndexed { index, page ->
+                onPage(index + 1)
+                val bitmap = BitmapFactory.decodeFile(page.file.absolutePath) ?: throw PdfPageException(index + 1)
+                try {
+                    val info = PdfDocument.PageInfo.Builder(1240, 1754, index + 1).create()
+                    val pdfPage = document.startPage(info)
+                    try {
+                        drawBitmapCentered(pdfPage.canvas, bitmap, info.pageWidth, info.pageHeight)
+                        if (page.recognizedText.isNotBlank()) {
+                            drawSearchableTextLayer(pdfPage.canvas, page.recognizedText)
+                        }
+                    } finally {
+                        document.finishPage(pdfPage)
+                    }
+                } finally {
+                    bitmap.recycle()
+                }
             }
-            document.finishPage(pdfPage)
-            sourceBitmap.recycle()
-        }
 
-        FileOutputStream(outputFile).use { stream ->
-            document.writeTo(stream)
+            val temporaryFile = File.createTempFile("purehub_", ".tmp", outputDirectory)
+            try {
+                FileOutputStream(temporaryFile).use(document::writeTo)
+                check(temporaryFile.renameTo(outputFile)) { "Could not save PDF" }
+            } finally {
+                temporaryFile.delete()
+            }
+        } finally {
+            document.close()
         }
-        document.close()
 
         return ExportedPdf(
             uri = FileProvider.getUriForFile(

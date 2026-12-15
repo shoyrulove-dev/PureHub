@@ -49,7 +49,7 @@ fun FileStudioCard() {
     }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            FlagshipSuiteHeader("File utility flagship", "File Studio", "Inspect, hash, archive and share files through Android's private document picker.")
+            FlagshipSuiteHeader("File Studio", "Inspect, hash, archive and share files through Android's private document picker.")
             LocalizedText(message)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { picker.launch(arrayOf("*/*")) }) { LocalizedText("Choose") }

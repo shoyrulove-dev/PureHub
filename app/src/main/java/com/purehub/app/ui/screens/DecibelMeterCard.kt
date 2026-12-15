@@ -71,7 +71,6 @@ fun DecibelMeterCard(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             FlagshipSuiteHeader(
-                eyebrow = "Sensor Suite",
                 title = "Sound Meter",
                 description = "Current, peak, and rolling sound estimates with no streaming or upload path.",
             )

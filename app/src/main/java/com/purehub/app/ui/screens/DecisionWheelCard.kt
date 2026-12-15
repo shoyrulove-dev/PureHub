@@ -65,7 +65,6 @@ fun DecisionWheelCard() {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             FlagshipSuiteHeader(
-                eyebrow = "Decision Suite flagship",
                 title = "Decision Wheel",
                 description = "Turn any list into a smooth, playful offline wheel and make everyday choices without tracking.",
             )

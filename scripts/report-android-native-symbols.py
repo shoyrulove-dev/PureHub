@@ -26,6 +26,8 @@ def main():
     args = parser.parse_args()
 
     with ZipFile(args.bundle) as bundle, tempfile.TemporaryDirectory() as temporary:
+        dex_bytes = sum(entry.file_size for entry in bundle.infolist() if entry.filename.endswith(".dex"))
+        print(f"AAB DEX (uncompressed): {dex_bytes:,} bytes")
         entries = bundle.namelist()
         libraries = sorted(name for name in entries if re.fullmatch(r"[^/]+/lib/[^/]+/[^/]+\.so", name))
         symbol_entries = sorted(name for name in entries if name.startswith(METADATA_PREFIX) and not name.endswith("/"))

@@ -98,7 +98,6 @@ fun CleanerScreen(
             if (!embedded) item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     FlagshipSuiteHeader(
-                        eyebrow = "Storage Care flagship",
                         title = "Deep Cleaner",
                         description = "Choose files with Android, review exact evidence locally, and approve every deletion yourself.",
                     )

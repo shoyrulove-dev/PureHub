@@ -80,7 +80,6 @@ fun ExpenseTrackerCard() {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             FlagshipSuiteHeader(
-                eyebrow = "Private Finance flagship",
                 title = "Money Studio",
                 description = "Receipt capture, monthly budget, category insights and a portable local ledger without accounts or ads.",
             )

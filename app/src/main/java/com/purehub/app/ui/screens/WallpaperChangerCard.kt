@@ -60,7 +60,6 @@ fun WallpaperChangerCard() {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             FlagshipSuiteHeader(
-                eyebrow = "Creative Suite flagship",
                 title = "Wallpaper Studio",
                 description = "Build a private wallpaper rotation from local images and apply a fresh look whenever you choose.",
             )

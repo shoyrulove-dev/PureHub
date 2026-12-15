@@ -83,7 +83,6 @@ fun CompassScreen(
     ) {
         if (!embedded) {
             FlagshipSuiteHeader(
-                eyebrow = "Sensor Suite",
                 title = "Compass",
                 description = "A spring-smoothed heading from locally filtered motion and magnetic sensors.",
             )

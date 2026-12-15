@@ -31,7 +31,11 @@ private val LightColors = lightColorScheme(
     tertiary = Color(0xFFA970FF),
     background = Color(0xFFEEE7FF),
     surface = Color(0xFFFAF7FF),
-    surfaceContainerLow = Color(0xFFF0E8FF),
+    surfaceContainerLowest = Color(0xFFFAF7FF),
+    surfaceContainerLow = Color(0xFFF3EDFF),
+    surfaceContainer = Color(0xFFEFE7FC),
+    surfaceContainerHigh = Color(0xFFE9DFF9),
+    surfaceContainerHighest = Color(0xFFE2D5F3),
     outline = Color(0xFF796B8D),
 )
 
@@ -47,7 +51,11 @@ private val DarkColors = darkColorScheme(
     tertiary = Color(0xFFE9D5FF),
     background = Color(0xFF17112B),
     surface = Color(0xFF211936),
-    surfaceContainerLow = Color(0xFF2A1E43),
+    surfaceContainerLowest = Color(0xFF191229),
+    surfaceContainerLow = Color(0xFF251C37),
+    surfaceContainer = Color(0xFF2B2140),
+    surfaceContainerHigh = Color(0xFF34294A),
+    surfaceContainerHighest = Color(0xFF403454),
     outline = Color(0xFFA8A0BC),
 )
 

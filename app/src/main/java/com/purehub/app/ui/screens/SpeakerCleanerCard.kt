@@ -33,7 +33,6 @@ fun SpeakerCleanerCard(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             FlagshipSuiteHeader(
-                eyebrow = "Audio Care flagship",
                 title = "Speaker Cleaner",
                 description = "Timed low-frequency presets designed to help move light moisture from a phone speaker.",
             )

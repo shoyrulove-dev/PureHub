@@ -56,7 +56,6 @@ fun UnitConverterCard() {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             FlagshipSuiteHeader(
-                eyebrow = "Everyday Tools flagship",
                 title = "Unit Converter",
                 description = "Fast offline conversion with practical everyday, travel, cooking and engineering units.",
             )

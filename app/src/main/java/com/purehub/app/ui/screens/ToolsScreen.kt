@@ -133,8 +133,6 @@ fun ToolsScreen(
                                         text = compactToolTitle(tool, language),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
                                     )
                                     LocalizedText(
                                         text = toolFriendlySummary(tool),

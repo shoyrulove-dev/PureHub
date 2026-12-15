@@ -569,6 +569,21 @@ fun OcrTextExtractorCard(
                         snackbarHostState.showSnackbar(translateUiText("Receipt saved to Money Studio.", appLanguage))
                     }
                 },
+                canRetryPage = !processing && !handingOffToPdf && selectedPageIndex in pages.indices,
+                onRetryPage = {
+                    pages.getOrNull(selectedPageIndex)?.let { page ->
+                        processing = true
+                        recognizeWithSelectedLanguage(page.bitmap) { result, _ ->
+                            val index = pages.indexOf(page)
+                            if (result.isNotBlank() && index >= 0) {
+                                pages[index] = page.copy(text = result)
+                                if (selectedPageIndex == index) extractedText = result
+                            }
+                            status = if (result.isBlank()) "No readable text found. Try better light or a tighter crop." else ""
+                            processing = false
+                        }
+                    }
+                },
                 onSelectPage = { index ->
                     pages.getOrNull(index)?.let { page ->
                         selectedPageIndex = index
@@ -1078,6 +1093,8 @@ private fun OcrTextContent(
     onSendToDocumentSuite: () -> Unit,
     onSave: () -> Unit,
     onSaveReceipt: (ReceiptResult) -> Unit,
+    canRetryPage: Boolean,
+    onRetryPage: () -> Unit,
     onSelectPage: (Int) -> Unit,
     onMovePage: (Int) -> Unit,
     onDeletePage: () -> Unit,
@@ -1164,13 +1181,19 @@ private fun OcrTextContent(
                 }
             }
         }
+        Button(onClick = onSendToDocumentSuite, enabled = canSendToDocumentSuite, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Rounded.DocumentScanner, null)
+            LocalizedText(" Continue in Doc to PDF")
+        }
+        if (selectedPageIndex in pages.indices) {
+            OutlinedButton(onClick = onRetryPage, enabled = canRetryPage) {
+                val language = LocalAppLanguage.current
+                LocalizedText(com.purehub.app.ui.appText(language, "Recognize page again", "Nhận dạng lại trang", "重新识别本页", "Reconocer página de nuevo"))
+            }
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onCopy, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.ContentCopy, null); LocalizedText(" Copy") }
             FilledTonalButton(onClick = onShare, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.IosShare, null); LocalizedText(" Share") }
-        }
-        FilledTonalButton(onClick = onSendToDocumentSuite, enabled = canSendToDocumentSuite, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Rounded.DocumentScanner, null)
-            LocalizedText(" Continue in Doc to PDF")
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onExportText, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Description, null); LocalizedText(" TXT") }
@@ -1182,7 +1205,7 @@ private fun OcrTextContent(
             if (pages.isNotEmpty()) OutlinedButton(onClick = onDeletePage, modifier = Modifier.weight(1f)) { LocalizedText("Delete page") }
             OutlinedButton(onClick = onClear, modifier = Modifier.weight(1f)) { LocalizedText("New document") }
         }
-        LocalizedText(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (status.isNotBlank()) LocalizedText(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

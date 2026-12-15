@@ -114,7 +114,6 @@ fun BillSplitterCard(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             FlagshipSuiteHeader(
-                eyebrow = "Private Finance Suite",
                 title = "Bill Splitter",
                 description = "Assign shared items, settle clearly, and save reusable groups without an account.",
             )

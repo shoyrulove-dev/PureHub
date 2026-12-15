@@ -122,7 +122,7 @@ fun AuthenticatorVaultCard() {
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            FlagshipSuiteHeader("Security flagship", "Authenticator Vault", "Offline TOTP codes protected by Android-backed encrypted storage and your device lock.")
+            FlagshipSuiteHeader("Authenticator Vault", "Offline TOTP codes protected by Android-backed encrypted storage and your device lock.")
             if (!unlocked) {
                 Button(onClick = unlock) { LocalizedText("Unlock with device security") }
                 LocalizedText("No account or network connection is used.", style = MaterialTheme.typography.bodySmall)
