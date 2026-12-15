@@ -93,7 +93,7 @@ class DocPdfRepository(
     fun loadStagedOcrPages(): List<CapturedDocPage> {
         val directory = File(context.cacheDir, "doc_ocr_session")
         return directory.listFiles { file -> file.extension.equals("jpg", true) }
-            ?.sortedBy { it.name }
+            ?.sortedBy { it.nameWithoutExtension.substringAfter("ocr_").toIntOrNull() ?: Int.MAX_VALUE }
             ?.map { file ->
                 val text = File(file.parentFile, "${file.nameWithoutExtension}.txt")
                     .takeIf(File::exists)?.readText(Charsets.UTF_8).orEmpty()

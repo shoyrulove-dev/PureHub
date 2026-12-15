@@ -131,7 +131,9 @@ import com.purehub.app.feature.docpdf.DocumentCorners
 import com.purehub.app.feature.docpdf.DocumentEdgeDetector
 import com.purehub.app.feature.docpdf.DocumentPerspectiveCorrector
 import com.purehub.app.feature.docpdf.NormalizedPoint
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -172,6 +174,7 @@ fun OcrTextExtractorCard(
     hasCameraPermission: Boolean,
     onRequestCameraPermission: () -> Unit,
     onExit: () -> Unit = {},
+    onOpenDocToPdf: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -226,6 +229,7 @@ fun OcrTextExtractorCard(
     var extractedText by rememberSaveable { mutableStateOf("") }
     var documentTitle by rememberSaveable { mutableStateOf("My scan") }
     var status by rememberSaveable { mutableStateOf("Ready. Capture a page or choose an image.") }
+    var handingOffToPdf by remember { mutableStateOf(false) }
     var processing by rememberSaveable { mutableStateOf(false) }
     var history by remember { mutableStateOf(loadOcrHistory(preferences.getString("history", "[]") ?: "[]")) }
 
@@ -523,15 +527,24 @@ fun OcrTextExtractorCard(
                         shareFile(context, documentRepository.exportPdf(staged, documentTitle).file, "application/pdf")
                     }
                 },
+                canSendToDocumentSuite = !handingOffToPdf,
                 onSendToDocumentSuite = {
                     val pagePairs = pages.map { page -> page.bitmap to page.text }
                         .ifEmpty { currentBitmap?.let { listOf(it to extractedText) }.orEmpty() }
                     if (pagePairs.isEmpty()) {
                         status = "This library item has text only. Add its original image before sending to Doc to PDF."
                     } else {
-                        val staged = documentRepository.stageOcrPages(pagePairs)
-                        status = "${staged.size} searchable page(s) sent to Doc to PDF."
-                        scope.launch { snackbarHostState.showSnackbar(translateUiText("Document Suite is ready with ${staged.size} OCR page(s).", appLanguage)) }
+                        handingOffToPdf = true
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) { documentRepository.stageOcrPages(pagePairs) }
+                                onOpenDocToPdf()
+                            } catch (_: java.io.IOException) {
+                                snackbarHostState.showSnackbar(translateUiText("Could not prepare the PDF pages.", appLanguage))
+                            } finally {
+                                handingOffToPdf = false
+                            }
+                        }
                     }
                 },
                 onSave = ::saveCurrent,
@@ -1061,6 +1074,7 @@ private fun OcrTextContent(
     onExportText: () -> Unit,
     onExportCsv: () -> Unit,
     onExportPdf: () -> Unit,
+    canSendToDocumentSuite: Boolean,
     onSendToDocumentSuite: () -> Unit,
     onSave: () -> Unit,
     onSaveReceipt: (ReceiptResult) -> Unit,
@@ -1154,7 +1168,7 @@ private fun OcrTextContent(
             Button(onClick = onCopy, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.ContentCopy, null); LocalizedText(" Copy") }
             FilledTonalButton(onClick = onShare, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.IosShare, null); LocalizedText(" Share") }
         }
-        FilledTonalButton(onClick = onSendToDocumentSuite, modifier = Modifier.fillMaxWidth()) {
+        FilledTonalButton(onClick = onSendToDocumentSuite, enabled = canSendToDocumentSuite, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Rounded.DocumentScanner, null)
             LocalizedText(" Continue in Doc to PDF")
         }

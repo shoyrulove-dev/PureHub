@@ -21,6 +21,8 @@ import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.VolunteerActivism
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
@@ -34,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -59,7 +62,6 @@ private const val TELEGRAM_WEB_LINK = "https://t.me/PureHubCom"
 private const val GITHUB_LINK = "https://github.com/shoyrulove-dev/PureHub"
 private const val PLAY_TEST_LINK = "https://play.google.com/apps/testing/net.nikifx.purehub"
 private const val PLAY_TESTERS_GROUP = "https://groups.google.com/g/purehub-testers"
-private const val GITHUB_FEEDBACK_LINK = "https://github.com/shoyrulove-dev/PureHub/issues/new/choose"
 private const val PURE_EARN_LINK = "https://earn.blissbiovn.com/?utm_source=purehub_android&utm_medium=community&utm_campaign=pureearn_launch"
 private const val PURE_STORE_LINK = "https://shop.blissbiovn.com/?utm_source=purehub_android&utm_medium=community&utm_campaign=purestore_link"
 private const val MINIGAME_TICKET_URL = "https://hub.blissbiovn.com/public-api/minigame/ticket"
@@ -75,6 +77,41 @@ fun CommunityScreen(
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackbarHostState.current
     var requestingTicket by remember { mutableStateOf(false) }
+
+    var feedbackOpen by rememberSaveable { mutableStateOf(false) }
+    var feedback by rememberSaveable { mutableStateOf("") }
+
+    if (feedbackOpen) {
+        AlertDialog(
+            onDismissRequest = { feedbackOpen = false },
+            title = { LocalizedText(appText(language, "Review feedback", "Xem lại góp ý", "检查反馈", "Revisar comentarios")) },
+            text = {
+                OutlinedTextField(
+                    value = feedback,
+                    onValueChange = { feedback = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 5,
+                    maxLines = 8,
+                )
+            },
+            confirmButton = {
+                Button(enabled = feedback.isNotBlank(), onClick = {
+                    val share = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, feedback)
+                    }
+                    context.startActivity(Intent.createChooser(share, null))
+                }) {
+                    LocalizedText(appText(language, "Share", "Chia sẻ", "分享", "Compartir"))
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { feedbackOpen = false }) {
+                    LocalizedText(appText(language, "Close", "Đóng", "关闭", "Cerrar"))
+                }
+            },
+        )
+    }
 
     fun openUri(primary: String, fallback: String? = null) {
         try {
@@ -129,6 +166,12 @@ fun CommunityScreen(
                 )
                 Button(modifier = Modifier.fillMaxWidth(), onClick = { openUri(PLAY_TEST_LINK) }) {
                     LocalizedText(appText(language, "Join on Google Play", "Tham gia trên CH Play", "在 Google Play 报名", "Participar en Google Play"))
+                }
+                LocalizedText("PureHub ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+                OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
+                    openUri("https://play.google.com/store/apps/details?id=net.nikifx.purehub")
+                }) {
+                    LocalizedText(appText(language, "Open Google Play", "Mở Google Play", "打开 Google Play", "Abrir Google Play"))
                 }
                 OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { openUri(PLAY_TESTERS_GROUP) }) {
                     LocalizedText(appText(language, "Open tester group", "Mở nhóm kiểm thử", "打开测试群组", "Abrir grupo de testers"))
@@ -273,7 +316,17 @@ fun CommunityScreen(
                 }
                 OutlinedButton(
                     modifier = Modifier.fillMaxWidth(),
-                    onClick = { openUri(GITHUB_FEEDBACK_LINK) },
+                    onClick = {
+                        feedback = appText(language,
+                            "Tool:\nSteps to reproduce:",
+                            "Công cụ:\nCác bước gặp lỗi:",
+                            "工具：\n复现步骤：",
+                            "Herramienta:\nPasos para reproducir:",
+                        ) + "\n\nPureHub ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})" +
+                            "\n${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}" +
+                            "\nAndroid ${android.os.Build.VERSION.RELEASE}"
+                        feedbackOpen = true
+                    },
                     colors = ButtonDefaults.outlinedButtonColors(),
                 ) {
                     LocalizedText(appText(language, "Send feedback", "Gửi góp ý", "发送反馈", "Enviar comentarios"))

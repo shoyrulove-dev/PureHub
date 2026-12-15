@@ -46,8 +46,12 @@ class PomodoroViewModel(
     private val audioManager = PomodoroAudioManager(application.applicationContext)
     private val preferences = application.getSharedPreferences("purehub.zen-pomodoro.v1", 0)
 
+    private val initialPreset = presets.firstOrNull { it.label == preferences.getString("preset", null) } ?: presets.first()
+
     private val _uiState = MutableStateFlow(
         PomodoroUiState(
+            selectedPreset = initialPreset,
+            secondsRemaining = initialPreset.minutes * 60,
             weeklySessions = preferences.getInt("weekly_sessions", 0),
             weeklyMinutes = preferences.getInt("weekly_minutes", 0),
         ),
@@ -60,6 +64,7 @@ class PomodoroViewModel(
     fun presets(): List<PomodoroPreset> = presets
 
     fun selectPreset(preset: PomodoroPreset) {
+        preferences.edit().putString("preset", preset.label).apply()
         timerJob?.cancel()
         timerJob = null
         targetElapsedRealtime = null

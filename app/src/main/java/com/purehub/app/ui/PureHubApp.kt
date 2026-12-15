@@ -338,6 +338,7 @@ private fun PureHubNavHost(
                 innerPadding = innerPadding,
                 miniAppId = miniAppId,
                 onBack = { navController.popBackStack() },
+                onOpenDocToPdf = { onOpenMiniApp(MiniAppId.DOC_TO_PDF) },
                 onHome = { navController.returnHome() },
             )
         }
@@ -389,6 +390,7 @@ private fun MiniAppScreen(
     miniAppId: MiniAppId,
     onBack: () -> Unit,
     onHome: () -> Unit,
+    onOpenDocToPdf: () -> Unit,
 ) {
     val context = LocalContext.current
     var hasCameraPermission by rememberSaveable {
@@ -512,6 +514,7 @@ private fun MiniAppScreen(
                 hasCameraPermission = hasCameraPermission,
                 onRequestCameraPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) },
                 onExit = onHome,
+                onOpenDocToPdf = onOpenDocToPdf,
             )
         }
         MiniAppId.COLOR_GRABBER -> {

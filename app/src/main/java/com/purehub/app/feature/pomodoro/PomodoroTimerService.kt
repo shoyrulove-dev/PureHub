@@ -24,7 +24,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class PomodoroTimerService : Service() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var timerJob: Job? = null
     private var targetElapsed = 0L
     private var label = "Focus session"
@@ -44,10 +44,10 @@ class PomodoroTimerService : Service() {
     }
 
     private fun startTimer(seconds: Int, requestedLabel: String) {
+        timerJob?.cancel()
         label = requestedLabel.ifBlank { "Focus session" }
         targetElapsed = SystemClock.elapsedRealtime() + seconds.coerceAtLeast(1) * 1_000L
         startForeground(NOTIFICATION_ID, notification(seconds, running = true))
-        timerJob?.cancel()
         timerJob = scope.launch {
             while (true) {
                 val remaining = ((targetElapsed - SystemClock.elapsedRealtime() + 999L) / 1_000L).toInt()
@@ -86,8 +86,12 @@ class PomodoroTimerService : Service() {
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 ),
             )
-            .addAction(0, "Pause", serviceIntent(ACTION_PAUSE, 2))
-            .addAction(0, "Reset", serviceIntent(ACTION_RESET, 3))
+            .apply {
+                if (running) {
+                    addAction(0, "Pause", serviceIntent(ACTION_PAUSE, 2))
+                    addAction(0, "Reset", serviceIntent(ACTION_RESET, 3))
+                }
+            }
             .build()
 
     private fun serviceIntent(action: String, requestCode: Int) = PendingIntent.getService(

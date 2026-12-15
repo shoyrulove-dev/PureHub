@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import com.purehub.app.ui.LocalizedText
@@ -103,7 +104,7 @@ fun DocToPdfCard(
     var selectedPageIndex by remember { mutableIntStateOf(-1) }
     var crop by remember { mutableStateOf(CropAdjustments(left = 0.04f, top = 0.04f, right = 0.04f, bottom = 0.04f)) }
     var documentTitle by rememberSaveable { mutableStateOf("purehub_doc") }
-    var exportMessage by rememberSaveable { mutableStateOf("Capture pages, then export a local PDF.") }
+    var exportMessage by rememberSaveable { mutableStateOf("") }
     var exportedPdf by remember { mutableStateOf<ExportedPdf?>(null) }
     val importedPdfs = remember { mutableStateListOf<ImportedPdf>() }
     var rangeStart by rememberSaveable { mutableStateOf("1") }
@@ -112,7 +113,9 @@ fun DocToPdfCard(
     var signaturePage by rememberSaveable { mutableStateOf("1") }
     var pdfQuality by rememberSaveable { mutableStateOf(0.72f) }
     var pdfBusy by remember { mutableStateOf(false) }
-    var cameraMode by rememberSaveable { mutableStateOf(true) }
+    var cameraMode by rememberSaveable { mutableStateOf(false) }
+    var showToolbox by rememberSaveable { mutableStateOf(false) }
+    var showPageEdits by rememberSaveable { mutableStateOf(false) }
     val galleryPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) scope.launch {
             exportMessage = "Importing ${uris.size} image(s)..."
@@ -154,6 +157,7 @@ fun DocToPdfCard(
             }
             DocToPdfMenuAction.PdfToolbox -> {
                 cameraMode = false
+                showToolbox = true
                 pdfPicker.launch(arrayOf("application/pdf"))
             }
             null -> return@LaunchedEffect
@@ -181,7 +185,8 @@ fun DocToPdfCard(
         if (staged.isNotEmpty()) {
             pages.clear()
             pages.addAll(staged)
-            selectedPageIndex = pages.lastIndex
+            selectedPageIndex = 0
+            cameraMode = false
             exportMessage = "Loaded ${pages.size} OCR page(s). Export creates a searchable PDF."
         }
     }
@@ -258,101 +263,57 @@ fun DocToPdfCard(
             .padding(innerPadding),
     ) {
         Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            FlagshipSuiteHeader(
-                eyebrow = "Document Suite",
-                title = "Doc to PDF",
-                description = "Capture, crop, reorder, and export clean PDF pages. Pair it with OCR Studio for searchable text.",
-            )
-            LocalizedText("PDF toolbox", style = MaterialTheme.typography.titleMedium)
-            LocalizedText(
-                "Merge, split, compress or add a visual signature without uploading the file. Imported PDFs are flattened into safer local copies.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(enabled = !pdfBusy && importedPdfs.size < 8, onClick = { pdfPicker.launch(arrayOf("application/pdf")) }) {
-                    LocalizedText("Add PDFs")
+            if (pages.isEmpty()) {
+                LocalizedText("Capture pages, then export a local PDF.", style = MaterialTheme.typography.bodyMedium)
+            } else {
+                val selectedPage = pages.getOrNull(selectedPageIndex)
+                selectedPage?.let { page ->
+                    val largeBitmap = remember(page.file.absolutePath, page.file.lastModified()) {
+                        BitmapFactory.decodeFile(page.file.absolutePath)
+                    }
+                    largeBitmap?.let {
+                        Image(
+                            bitmap = it.asImageBitmap(),
+                            contentDescription = translateUiText("Selected captured page", appLanguage),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(240.dp),
+                        )
+                    }
                 }
-                Button(
-                    enabled = !pdfBusy && importedPdfs.size >= 2,
-                    onClick = { runPdfTool("Merging ${importedPdfs.size} PDFs locally...") { pdfToolbox.merge(importedPdfs, "${documentTitle}_merged") } },
-                ) { LocalizedText("Merge PDFs") }
-                Button(enabled = importedPdfs.isNotEmpty() && !pdfBusy, onClick = { importedPdfs.clear(); exportMessage = "PDF toolbox cleared." }) {
-                    LocalizedText("Clear PDFs")
-                }
-            }
-            importedPdfs.forEachIndexed { index, item ->
-                LocalizedText("${index + 1}. ${item.name} · ${item.pageCount} pages · ${item.bytes / 1024} KB", style = MaterialTheme.typography.bodySmall)
-            }
-            importedPdfs.firstOrNull()?.let { source ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = rangeStart,
-                        onValueChange = { rangeStart = it.filter(Char::isDigit).take(4) },
-                        label = { LocalizedText("From page") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    OutlinedTextField(
-                        value = rangeEnd,
-                        onValueChange = { rangeEnd = it.filter(Char::isDigit).take(4) },
-                        label = { LocalizedText("To page") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Button(
-                    enabled = !pdfBusy,
-                    onClick = {
-                        runPdfTool("Extracting pages locally...") {
-                            pdfToolbox.split(source, rangeStart.toIntOrNull() ?: 1, rangeEnd.toIntOrNull() ?: source.pageCount, "${documentTitle}_pages")
+
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    pages.forEachIndexed { index, page ->
+                        val bitmap = remember(page.file.absolutePath, page.file.lastModified()) {
+                            BitmapFactory.decodeFile(page.file.absolutePath)
                         }
-                    },
-                ) { LocalizedText("Extract pages") }
-                LocalizedText("Compression quality ${(pdfQuality * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
-                Slider(value = pdfQuality, onValueChange = { pdfQuality = it }, valueRange = 0.45f..0.9f)
-                Button(
-                    enabled = !pdfBusy,
-                    onClick = { runPdfTool("Compressing PDF locally...") { pdfToolbox.compress(source, "${documentTitle}_compressed", pdfQuality) } },
-                ) { LocalizedText("Compress PDF") }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = signerName,
-                        onValueChange = { signerName = it.take(42) },
-                        label = { LocalizedText("Signer name") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    OutlinedTextField(
-                        value = signaturePage,
-                        onValueChange = { signaturePage = it.filter(Char::isDigit).take(4) },
-                        label = { LocalizedText("Page") },
-                        singleLine = true,
-                        modifier = Modifier.weight(0.45f),
-                    )
-                }
-                Button(
-                    enabled = !pdfBusy && signerName.isNotBlank(),
-                    onClick = {
-                        runPdfTool("Adding a visual signature locally...") {
-                            pdfToolbox.sign(source, "${documentTitle}_signed", VisualSignature(signerName, signaturePage.toIntOrNull() ?: 1))
+                        Card(
+                            modifier = Modifier.padding(vertical = 4.dp),
+                            onClick = { selectedPageIndex = index },
+                        ) {
+                            Column(modifier = Modifier.padding(8.dp)) {
+                                bitmap?.let {
+                                    Image(
+                                        bitmap = it.asImageBitmap(),
+                                        contentDescription = translateUiText("Captured page", appLanguage),
+                                        modifier = Modifier.size(56.dp),
+                                    )
+                                }
+                                LocalizedText(
+                                    text = if (selectedPageIndex == index) "Page ${index + 1} selected" else "Page ${index + 1}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
                         }
-                    },
-                ) { LocalizedText("Sign PDF") }
-                LocalizedText(
-                    "Visual signature only; it is not a certificate-backed digital signature.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                    }
+                }
             }
-            LocalizedText(
-                text = exportMessage,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             OutlinedTextField(
                 modifier = Modifier.fillMaxWidth(),
                 value = documentTitle,
@@ -360,8 +321,9 @@ fun DocToPdfCard(
                 label = { LocalizedText("Document title") },
                 singleLine = true,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = { galleryPicker.launch(arrayOf("image/*")) }) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                OutlinedButton(onClick = { cameraMode = true }) { LocalizedText("Capture Page") }
+                OutlinedButton(onClick = { galleryPicker.launch(arrayOf("image/*")) }) {
                     LocalizedText("Import images")
                 }
                 Button(
@@ -369,51 +331,10 @@ fun DocToPdfCard(
                     onClick = {
                         exportedPdf = repository.exportPdf(pages, documentTitle)
                         val searchable = pages.count { it.recognizedText.isNotBlank() }
-                        exportMessage = "Saved searchable PDF ($searchable OCR page(s)) to ${exportedPdf?.file?.absolutePath}"
+                        exportMessage = if (searchable > 0) "Saved searchable PDF ($searchable OCR page(s))." else "PDF exported locally."
                         scope.launch { snackbarHostState.showSnackbar(translateUiText("PDF exported locally.", appLanguage)) }
                     },
                 ) { LocalizedText("Export PDF") }
-            }
-
-            if (hasCameraPermission && cameraMode) {
-                AndroidView(
-                    factory = { previewView },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(260.dp),
-                )
-                LaunchedEffect(previewView) {
-                    bindDocumentCamera(
-                        context = context,
-                        previewView = previewView,
-                        lifecycleOwner = lifecycleOwner,
-                        imageCapture = imageCapture,
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(
-                        onClick = {
-                            capturePage(
-                                context = context,
-                                repository = repository,
-                                imageCapture = imageCapture,
-                                executor = cameraExecutor,
-                                onPageCaptured = {
-                                    pages += it
-                                    selectedPageIndex = pages.lastIndex
-                                    exportMessage = "${pages.size} page(s) staged locally."
-                                },
-                                onError = { message -> exportMessage = message },
-                            )
-                        },
-                    ) {
-                        LocalizedText("Capture Page")
-                    }
-                }
-            } else {
-                Button(onClick = onRequestCameraPermission) {
-                    LocalizedText("Allow Camera for Doc Capture")
-                }
             }
 
             exportedPdf?.let { pdf ->
@@ -446,7 +367,14 @@ fun DocToPdfCard(
                     }
                 }
 
+            if (exportMessage.isNotBlank()) {
+                LocalizedText(exportMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if (pages.isNotEmpty()) {
+                OutlinedButton(onClick = { showPageEdits = !showPageEdits }) {
+                    LocalizedText(if (showPageEdits) "Close" else "Crop selected page directly")
+                }
+                if (showPageEdits) {
                     LocalizedText(
                         text = "Crop selected page directly",
                         style = MaterialTheme.typography.titleMedium,
@@ -558,51 +486,88 @@ fun DocToPdfCard(
                             LocalizedText("Remove")
                         }
                     }
-
-                    val selectedPage = pages.getOrNull(selectedPageIndex)
-                    selectedPage?.let { page ->
-                        val largeBitmap = remember(page.file.absolutePath, page.file.lastModified()) {
-                            BitmapFactory.decodeFile(page.file.absolutePath)
-                        }
-                        largeBitmap?.let {
-                            Image(
-                                bitmap = it.asImageBitmap(),
-                                contentDescription = translateUiText("Selected captured page", appLanguage),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(220.dp),
-                            )
-                        }
+                }
+            }
+            OutlinedButton(onClick = { showToolbox = !showToolbox }) {
+                LocalizedText(if (showToolbox) "Close" else "PDF toolbox")
+            }
+            if (showToolbox) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(enabled = !pdfBusy && importedPdfs.size < 8, onClick = { pdfPicker.launch(arrayOf("application/pdf")) }) {
+                        LocalizedText("Add PDFs")
                     }
-
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        pages.forEachIndexed { index, page ->
-                            val bitmap = remember(page.file.absolutePath, page.file.lastModified()) {
-                                BitmapFactory.decodeFile(page.file.absolutePath)
-                            }
-                            Card(
-                                modifier = Modifier.padding(vertical = 4.dp),
-                                onClick = { selectedPageIndex = index },
-                            ) {
-                                Column(modifier = Modifier.padding(8.dp)) {
-                                    bitmap?.let {
-                                        Image(
-                                            bitmap = it.asImageBitmap(),
-                                            contentDescription = translateUiText("Captured page", appLanguage),
-                                            modifier = Modifier.size(100.dp),
-                                        )
-                                    }
-                                    LocalizedText(
-                                        text = if (selectedPageIndex == index) "Page ${index + 1} selected" else "Page ${index + 1}",
-                                        style = MaterialTheme.typography.labelMedium,
-                                    )
-                                }
-                            }
-                        }
+                    Button(
+                        enabled = !pdfBusy && importedPdfs.size >= 2,
+                        onClick = { runPdfTool("Merging ${importedPdfs.size} PDFs locally...") { pdfToolbox.merge(importedPdfs, "${documentTitle}_merged") } },
+                    ) { LocalizedText("Merge PDFs") }
+                    Button(enabled = importedPdfs.isNotEmpty() && !pdfBusy, onClick = { importedPdfs.clear(); exportMessage = "PDF toolbox cleared." }) {
+                        LocalizedText("Clear PDFs")
                     }
+                }
+                importedPdfs.forEachIndexed { index, item ->
+                    LocalizedText("${index + 1}. ${item.name} · ${item.pageCount} pages · ${item.bytes / 1024} KB", style = MaterialTheme.typography.bodySmall)
+                }
+                importedPdfs.firstOrNull()?.let { source ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = rangeStart,
+                            onValueChange = { rangeStart = it.filter(Char::isDigit).take(4) },
+                            label = { LocalizedText("From page") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = rangeEnd,
+                            onValueChange = { rangeEnd = it.filter(Char::isDigit).take(4) },
+                            label = { LocalizedText("To page") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Button(
+                        enabled = !pdfBusy,
+                        onClick = {
+                            runPdfTool("Extracting pages locally...") {
+                                pdfToolbox.split(source, rangeStart.toIntOrNull() ?: 1, rangeEnd.toIntOrNull() ?: source.pageCount, "${documentTitle}_pages")
+                            }
+                        },
+                    ) { LocalizedText("Extract pages") }
+                    LocalizedText("Compression quality ${(pdfQuality * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
+                    Slider(value = pdfQuality, onValueChange = { pdfQuality = it }, valueRange = 0.45f..0.9f)
+                    Button(
+                        enabled = !pdfBusy,
+                        onClick = { runPdfTool("Compressing PDF locally...") { pdfToolbox.compress(source, "${documentTitle}_compressed", pdfQuality) } },
+                    ) { LocalizedText("Compress PDF") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = signerName,
+                            onValueChange = { signerName = it.take(42) },
+                            label = { LocalizedText("Signer name") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = signaturePage,
+                            onValueChange = { signaturePage = it.filter(Char::isDigit).take(4) },
+                            label = { LocalizedText("Page") },
+                            singleLine = true,
+                            modifier = Modifier.weight(0.45f),
+                        )
+                    }
+                    Button(
+                        enabled = !pdfBusy && signerName.isNotBlank(),
+                        onClick = {
+                            runPdfTool("Adding a visual signature locally...") {
+                                pdfToolbox.sign(source, "${documentTitle}_signed", VisualSignature(signerName, signaturePage.toIntOrNull() ?: 1))
+                            }
+                        },
+                    ) { LocalizedText("Sign PDF") }
+                    LocalizedText(
+                        "Visual signature only; it is not a certificate-backed digital signature.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
